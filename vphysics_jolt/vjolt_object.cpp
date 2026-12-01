@@ -85,8 +85,10 @@ bool IsValidPhyiscsObject( IPhysicsObject* pObject ) // for vjolt_interface.cpp 
 }
 #endif
 
-JoltPhysicsObject::JoltPhysicsObject( JPH::Body *pBody, JoltPhysicsEnvironment *pEnvironment, bool bStatic, int nMaterialIndex, const objectparams_t *pParams )
+JoltPhysicsObject::JoltPhysicsObject( JPH::Body *pBody, JoltPhysicsEnvironment *pEnvironment, bool bStatic,
+	int nMaterialIndex, const objectparams_t *pParams, const CPhysCollide *pCollisionModel )
 	: m_pBody( pBody )
+	, m_pPolysoupCollide( JoltPhysicsCollision::RetainPolysoupCollide( pCollisionModel ) )
 	, m_pEnvironment( pEnvironment )
 	, m_pPhysicsSystem( pEnvironment->GetPhysicsSystem() )
 	, m_bStatic( bStatic )
@@ -213,6 +215,7 @@ JoltPhysicsObject::~JoltPhysicsObject()
 	JPH::BodyInterface& bodyInterface = m_pPhysicsSystem->GetBodyInterfaceNoLock();
 	if ( GetBodyID().IsInvalid() ) bodyInterface.DestroyBodyWithoutID( m_pBody );
 	else bodyInterface.DestroyBody( GetBodyID() );
+	JoltPhysicsCollision::GetInstance().DestroyCollide( m_pPolysoupCollide );
 	JoltPhysicsCollision::GetInstance().DestroyCollide( m_pOwnedRestoredCollide );
 }
 

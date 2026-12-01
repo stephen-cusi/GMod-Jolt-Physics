@@ -7,6 +7,7 @@
 #pragma once
 
 #include "coordsize.h"
+#include <atomic>
 
 inline constexpr char VJOLT_SOURCE_MATERIAL_PREFIX[] = "VPhysicsMaterial:";
 
@@ -45,6 +46,22 @@ struct JoltSourceTraceNode
 };
 
 // Per-shape state stashed via JPH::Shape::mUserData (as a pointer-cast).
+struct JoltPolysoupReferences
+{
+	JoltPolysoupReferences() = default;
+	// Metadata copies belong to a separate shape and have no existing owners.
+	JoltPolysoupReferences( const JoltPolysoupReferences & ) {}
+	JoltPolysoupReferences &operator=( const JoltPolysoupReferences & )
+	{
+		owner = nullptr;
+		count.store( 0, std::memory_order_relaxed );
+		return *this;
+	}
+
+	CPhysCollide *owner = nullptr;
+	mutable std::atomic<unsigned int> count{ 0 };
+};
+
 struct JoltCollideUserData
 {
 	Vector orthographicAreas { 1.0f, 1.0f, 1.0f };
@@ -73,6 +90,7 @@ struct JoltCollideUserData
 	// restored decorated roots own metadata allocated for their child shapes,
 	// while wrappers made by DuplicateAndScale merely borrow the source shape.
 	bool ownsChildUserData = false;
+	JoltPolysoupReferences polysoupReferences;
 	// Runtime-only Source collide kind used by OutputDebugInfo. Virtual meshes
 	// have their own public diagnostic string instead of compact-surface stats.
 	bool isVirtualMesh = false;
@@ -215,6 +233,7 @@ public:
 	CPhysCollide	*ConvertConvexToCollide( CPhysConvex **pConvex, int convexCount ) override;
 	CPhysCollide	*ConvertConvexToCollideParams( CPhysConvex **pConvex, int convexCount, const convertconvexparams_t &convertParams ) override;
 	void			DestroyCollide( CPhysCollide *pCollide ) override;
+	static CPhysCollide *RetainPolysoupCollide( const CPhysCollide *pCollide );
 
 	int				CollideSize( CPhysCollide *pCollide ) override;
 	int				CollideWrite( char *pDest, CPhysCollide *pCollide, bool bSwap = false ) override;

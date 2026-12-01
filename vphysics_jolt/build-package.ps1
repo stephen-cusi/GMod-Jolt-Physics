@@ -5,6 +5,7 @@ param(
     [ValidateSet('Win32', 'x64')][string]$Architecture = 'x64',
     [ValidateSet('gmod', 'sdk2013')][string]$EngineBranch = 'gmod',
     [string]$SdkProfile = '',
+    [string]$HL2SBBuildDir = '',
     [string]$GeneratorInstance = '',
     [ValidateRange(1, 64)][int]$Parallel = 8
 )
@@ -18,6 +19,10 @@ function Invoke-CMake([string[]]$Arguments) {
 }
 $BuildRoot = [IO.Path]::GetFullPath($BuildRoot)
 $SdkRoot = (Resolve-Path -LiteralPath $SdkRoot).Path
+if ($SdkProfile -eq 'hl2sb' -and !$HL2SBBuildDir) {
+    throw 'The hl2sb profile requires -HL2SBBuildDir pointing at the Waf Release build.'
+}
+if ($HL2SBBuildDir) { $HL2SBBuildDir = (Resolve-Path -LiteralPath $HL2SBBuildDir).Path }
 $packageDir = Join-Path $BuildRoot 'package'
 New-Item -ItemType Directory -Path $packageDir -Force | Out-Null
 $entries = @()
@@ -25,6 +30,7 @@ foreach ($variant in @('avx2', 'sse42', 'sse2')) {
     $variantDir = Join-Path $BuildRoot $variant
     $extra = @("-DVOLT_ENGINE_BRANCH=$EngineBranch")
     if ($SdkProfile) { $extra += "-DSOURCE_SDK_PROFILE=$SdkProfile" }
+    if ($HL2SBBuildDir) { $extra += "-DVOLT_HL2SB_BUILD_DIR=$HL2SBBuildDir" }
     if ($GeneratorInstance) { $extra += "-DCMAKE_GENERATOR_INSTANCE=$GeneratorInstance" }
     Invoke-CMake (@('-S', $PSScriptRoot, '-B', $variantDir, '-G', 'Visual Studio 17 2022', '-A', $Architecture,
         "-DVOLT_GMOD_SDK=$SdkRoot", "-DVOLT_CPU_VARIANT=$variant", '-DSDK_BUILD_TESTS=OFF', '-DSDK_WRITE_LEGACY_LIBS=OFF') + $extra)
@@ -53,6 +59,8 @@ $manifest = [ordered]@{
     mainStatus = @(& git -C $repoRoot status --short)
     joltStatus = @(& git -C (Join-Path $repoRoot 'joltphysics/src') status --short)
     sdkRoot = $SdkRoot
+    sdkProfile = $SdkProfile
+    hl2sbBuildDir = $HL2SBBuildDir
     configuration = "MSVC v143 Release $Architecture /MT; SSE2 wrapper and three separate backends"
     files = $entries
 }

@@ -615,7 +615,7 @@ IPhysicsObject *JoltPhysicsEnvironment::CreatePolyObject( const CPhysCollide *pC
 		settings.mEnhancedInternalEdgeRemoval = true;
 
 	JPH::Body *pBody = CreateBodyForObject( settings );
-	return pBody ? new JoltPhysicsObject( pBody, this, false, materialIndex, &params ) : nullptr;
+	return pBody ? new JoltPhysicsObject( pBody, this, false, materialIndex, &params, pCollisionModel ) : nullptr;
 }
 
 IPhysicsObject *JoltPhysicsEnvironment::CreatePolyObjectStatic( const CPhysCollide *pCollisionModel, int materialIndex, const Vector &position, const QAngle &angles, objectparams_t *pParams )
@@ -631,7 +631,7 @@ IPhysicsObject *JoltPhysicsEnvironment::CreatePolyObjectStatic( const CPhysColli
 		settings.mEnhancedInternalEdgeRemoval = true;
 
 	JPH::Body *pBody = CreateBodyForObject( settings );
-	return pBody ? new JoltPhysicsObject( pBody, this, true, materialIndex, &params ) : nullptr;
+	return pBody ? new JoltPhysicsObject( pBody, this, true, materialIndex, &params, pCollisionModel ) : nullptr;
 }
 
 IPhysicsObject *JoltPhysicsEnvironment::CreateSphereObject( float radius, int materialIndex, const Vector &position, const QAngle &angles, objectparams_t *pParams, bool isStatic )

@@ -29,6 +29,11 @@
 
 JoltPhysicsCollision JoltPhysicsCollision::s_PhysicsCollision;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( JoltPhysicsCollision, IPhysicsCollision, VPHYSICS_COLLISION_INTERFACE_VERSION, JoltPhysicsCollision::GetInstance() );
+#ifdef VPHYSICS_COLLISION_POLYSOUP_REFS_VERSION
+using JoltPhysicsCollisionPolysoupRefs = JoltPhysicsCollision;
+EXPOSE_SINGLE_INTERFACE_GLOBALVAR( JoltPhysicsCollisionPolysoupRefs, IPhysicsCollision,
+	VPHYSICS_COLLISION_POLYSOUP_REFS_VERSION, JoltPhysicsCollision::GetInstance() );
+#endif
 
 //-------------------------------------------------------------------------------------------------
 
@@ -1385,6 +1390,8 @@ CPhysCollide *JoltPhysicsCollision::ConvertPolysoupToCollide( CPhysPolysoup *pSo
 	pData->sourceQueryConvexesCached = true;
 	pData->hasOuterHull = pData->sourceQueryConvexes.size() > 1;
 	PrepareTraceData( *pData );
+	pData->polysoupReferences.owner = pCollide;
+	pData->polysoupReferences.count.store( 1, std::memory_order_relaxed );
 	return pCollide;
 }
 
@@ -1429,6 +1436,17 @@ CPhysCollide *JoltPhysicsCollision::ConvertConvexToCollideParams( CPhysConvex **
 	return pCollide;
 }
 
+CPhysCollide *JoltPhysicsCollision::RetainPolysoupCollide( const CPhysCollide *pCollide )
+{
+	const JoltCollideUserData *data = pCollide ? pCollide->GetUserData() : nullptr;
+	if ( !data || !data->polysoupReferences.owner )
+		return nullptr;
+
+	// A COM decorator shares its root's userdata but has its own shape lifetime.
+	data->polysoupReferences.count.fetch_add( 1, std::memory_order_relaxed );
+	return data->polysoupReferences.owner;
+}
+
 void JoltPhysicsCollision::DestroyCollide( CPhysCollide *pCollide )
 {
 	if ( !pCollide )
@@ -1436,6 +1454,13 @@ void JoltPhysicsCollision::DestroyCollide( CPhysCollide *pCollide )
 
 	JPH::Shape *pShape = pCollide->ToShape();
 	JoltCollideUserData *pRootData = pCollide->GetUserData();
+	if ( pRootData && pRootData->polysoupReferences.owner )
+	{
+		if ( pRootData->polysoupReferences.owner != pCollide ||
+			 pRootData->polysoupReferences.count.fetch_sub( 1, std::memory_order_acq_rel ) != 1 )
+			return;
+	}
+
 	if ( pRootData && pRootData->ownsChildUserData )
 	{
 		JPH::UnorderedSet< JPH::Shape * > visitedShapes;

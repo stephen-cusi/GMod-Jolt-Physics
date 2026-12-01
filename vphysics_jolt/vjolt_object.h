@@ -26,7 +26,8 @@ using IPhysicsObjectInterface = IPhysicsObject;
 class JoltPhysicsObject final : public IPhysicsObjectInterface
 {
 public:
-	JoltPhysicsObject( JPH::Body *pBody, JoltPhysicsEnvironment *pEnvironment, bool bStatic, int nMaterialIndex, const objectparams_t *pParams );
+	JoltPhysicsObject( JPH::Body *pBody, JoltPhysicsEnvironment *pEnvironment, bool bStatic, int nMaterialIndex,
+		const objectparams_t *pParams, const CPhysCollide *pCollisionModel = nullptr );
 	JoltPhysicsObject( JPH::Body *pBody, JoltPhysicsEnvironment *pEnvironment, void *pGameData, JPH::StateRecorder &recorder, bool extended = false );
 	~JoltPhysicsObject() override;
 
@@ -351,6 +352,7 @@ private:
 	bool m_bShadowTemporarilyDisableGravity = false;
 
 	JPH::Body *m_pBody = nullptr;						// Underlying Jolt body
+	CPhysCollide *m_pPolysoupCollide = nullptr; // Original shape, even when the body wraps it for a COM override.
 	CPhysCollide *m_pOwnedRestoredCollide = nullptr; // Private collision asset from an object buffer.
 	JoltPhysicsEnvironment *m_pEnvironment = nullptr;	// Physics environment this body belongs to
 	JPH::PhysicsSystem *m_pPhysicsSystem = nullptr;		// Physics system this body belongs to
